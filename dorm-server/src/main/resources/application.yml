@@ -1,0 +1,22 @@
+server:
+  port: 8080
+spring:
+  config:
+    import: optional:file:./dorm-local.yml,optional:file:./dorm-server/dorm-local.yml
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/beshe?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DORM_DB_USER:root}
+    password: ${DORM_DB_PASSWORD}
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.beshe.dorm.entity
+  configuration:
+    map-underscore-to-camel-case: true

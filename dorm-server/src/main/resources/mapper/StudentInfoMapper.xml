@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.StudentInfoMapper">
+
+    <sql id="StudentWhere">
+        WHERE 1 = 1
+        <if test="scoped">
+            <choose>
+                <when test="classNames != null and classNames.size() > 0">
+                    AND s.class_name IN
+                    <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                        #{cn}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+        <if test="name != null and name != ''">
+            AND s.name LIKE CONCAT('%', #{name}, '%')
+        </if>
+        <if test="studentNo != null and studentNo != ''">
+            AND s.student_no LIKE CONCAT('%', #{studentNo}, '%')
+        </if>
+        <if test="className != null and className != ''">
+            AND s.class_name LIKE CONCAT('%', #{className}, '%')
+        </if>
+        <if test="buildingId != null">
+            AND r.building_id = #{buildingId}
+        </if>
+        <if test="dormBuildingId != null">
+            AND (r.building_id = #{dormBuildingId} OR s.room_id IS NULL)
+        </if>
+        <if test="roomId != null">
+            AND s.room_id = #{roomId}
+        </if>
+        <if test="onlyOccupied">
+            AND s.room_id IS NOT NULL
+        </if>
+        <if test="onlyNoRoom">
+            AND s.room_id IS NULL
+        </if>
+    </sql>
+
+    <select id="selectPage" resultType="map">
+        SELECT s.student_id AS studentId, s.student_no AS studentNo, s.name, s.gender,
+               s.class_name AS className, s.room_id AS roomId, s.bed_no AS bedNo, s.bed_confirmed AS bedConfirmed, r.room_no AS roomNo,
+               b.building_name AS buildingName, s.user_id AS userId,
+               s.checkin_time AS checkinTime, s.status, s.create_time AS createTime
+        FROM student_info s
+        LEFT JOIN dorm_room r ON r.room_id = s.room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        <include refid="StudentWhere"/>
+        ORDER BY s.student_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM student_info s
+        LEFT JOIN dorm_room r ON r.room_id = s.room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        <include refid="StudentWhere"/>
+    </select>
+
+    <select id="selectById" resultType="StudentInfo">
+        SELECT * FROM student_info WHERE student_id = #{studentId}
+    </select>
+
+    <select id="selectByUserId" resultType="StudentInfo">
+        SELECT * FROM student_info WHERE user_id = #{userId} LIMIT 1
+    </select>
+
+    <select id="selectByStudentNo" resultType="StudentInfo">
+        SELECT * FROM student_info WHERE student_no = #{studentNo} LIMIT 1
+    </select>
+
+    <select id="selectClassNames" resultType="string">
+        SELECT DISTINCT class_name FROM student_info WHERE TRIM(class_name) != ''
+    </select>
+
+    <select id="selectClassScopes" resultType="string">
+        SELECT DISTINCT class_scope FROM sys_user WHERE role_id = 3 AND TRIM(class_scope) != ''
+    </select>
+
+    <insert id="insert" parameterType="StudentInfo" useGeneratedKeys="true" keyProperty="studentId">
+        INSERT INTO student_info (student_no, name, gender, class_name, room_id, user_id, checkin_time, status)
+        VALUES (#{studentNo}, #{name}, #{gender}, #{className}, NULL, NULL, NULL, #{status})
+    </insert>
+
+    <update id="update" parameterType="StudentInfo">
+        UPDATE student_info
+        SET name = #{name}, gender = #{gender}, class_name = #{className}
+        WHERE student_id = #{studentId}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM student_info WHERE student_id = #{studentId}
+    </delete>
+
+    <update id="updateRoom">
+        UPDATE student_info
+        SET room_id = #{roomId}, bed_no = #{bedNo}, bed_confirmed = 1, checkin_time = #{checkinTime}
+        WHERE student_id = #{studentId}
+    </update>
+
+    <update id="clearRoom">
+        UPDATE student_info
+        SET room_id = NULL, bed_no = NULL, bed_confirmed = 0, checkin_time = NULL
+        WHERE student_id = #{studentId}
+    </update>
+
+    <update id="updateUserId">
+        UPDATE student_info SET user_id = #{userId} WHERE student_id = #{studentId}
+    </update>
+
+    <select id="selectRoommates" resultType="map">
+        SELECT name, student_no AS studentNo, class_name AS className
+        FROM student_info
+        WHERE room_id = #{roomId} AND student_id != #{excludeStudentId}
+        ORDER BY student_no
+    </select>
+
+    <select id="selectRoomIdsByClassNames" resultType="integer">
+        SELECT DISTINCT room_id
+        FROM student_info
+        WHERE room_id IS NOT NULL
+          AND class_name IN
+        <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+            #{cn}
+        </foreach>
+    </select>
+
+    <select id="countBusinessRefs" resultType="long">
+        SELECT (SELECT COUNT(*) FROM repair_order
+                 WHERE user_id = (SELECT user_id FROM student_info WHERE student_id = #{studentId}))
+             + (SELECT COUNT(*) FROM stay_apply WHERE student_id = #{studentId})
+    </select>
+</mapper>

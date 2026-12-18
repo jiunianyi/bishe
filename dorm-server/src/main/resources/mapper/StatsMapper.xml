@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.StatsMapper">
+
+    <select id="selectOverviewAll" resultType="map">
+        SELECT (SELECT COUNT(*) FROM dorm_building) AS buildingCount,
+               (SELECT COUNT(*) FROM dorm_room) AS roomCount,
+               (SELECT COUNT(*) FROM student_info) AS studentCount,
+               (SELECT COUNT(*) FROM student_info WHERE room_id IS NOT NULL) AS occupiedCount,
+               (SELECT COUNT(*) FROM repair_order) AS repairTotal,
+               (SELECT COUNT(*) FROM repair_order WHERE status IN (0, 1)) AS repairPending,
+               (SELECT AVG(score) FROM health_record) AS healthAvg,
+               (SELECT COUNT(*) FROM notice) AS noticeCount
+    </select>
+
+    <select id="selectOverviewScoped" resultType="map">
+        SELECT (SELECT COUNT(DISTINCT r.building_id)
+                 FROM dorm_room r
+                 JOIN student_info si ON si.room_id = r.room_id
+                 WHERE si.class_name IN
+                <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                    #{cn}
+                </foreach>) AS buildingCount,
+               (SELECT COUNT(DISTINCT si.room_id)
+                 FROM student_info si
+                 WHERE si.room_id IS NOT NULL AND si.class_name IN
+                <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                    #{cn}
+                </foreach>) AS roomCount,
+               (SELECT COUNT(*) FROM student_info si WHERE si.class_name IN
+                <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                    #{cn}
+                </foreach>) AS studentCount,
+               (SELECT COUNT(*) FROM student_info si
+                 WHERE si.room_id IS NOT NULL AND si.class_name IN
+                <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                    #{cn}
+                </foreach>) AS occupiedCount,
+               (SELECT COUNT(*) FROM repair_order o
+                 JOIN student_info si ON si.user_id = o.user_id
+                 WHERE si.class_name IN
+                <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                    #{cn}
+                </foreach>) AS repairTotal,
+               (SELECT COUNT(*) FROM repair_order o
+                 JOIN student_info si ON si.user_id = o.user_id
+                 WHERE si.class_name IN
+                <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                    #{cn}
+                </foreach>
+                  AND o.status IN (0, 1)) AS repairPending,
+               (SELECT AVG(h.score) FROM health_record h
+                 WHERE h.room_id IN (
+                     SELECT si.room_id FROM student_info si
+                     WHERE si.room_id IS NOT NULL AND si.class_name IN
+                    <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                        #{cn}
+                    </foreach>
+                 )) AS healthAvg,
+               (SELECT COUNT(*) FROM notice WHERE target_role = 'ALL' OR target_role = '3') AS noticeCount
+    </select>
+
+    <select id="selectOverviewBuilding" resultType="map">
+        SELECT (SELECT COUNT(*) FROM dorm_building WHERE building_id = #{buildingId}) AS buildingCount,
+               (SELECT COUNT(*) FROM dorm_room WHERE building_id = #{buildingId}) AS roomCount,
+               (SELECT COUNT(*) FROM student_info si
+                 JOIN dorm_room r ON r.room_id = si.room_id
+                 WHERE r.building_id = #{buildingId}) AS studentCount,
+               (SELECT COUNT(*) FROM student_info si
+                 JOIN dorm_room r ON r.room_id = si.room_id
+                 WHERE r.building_id = #{buildingId}) AS occupiedCount,
+               (SELECT COUNT(*) FROM repair_order o
+                 JOIN dorm_room r ON r.room_id = o.room_id
+                 WHERE r.building_id = #{buildingId}) AS repairTotal,
+               (SELECT COUNT(*) FROM repair_order o
+                 JOIN dorm_room r ON r.room_id = o.room_id
+                 WHERE r.building_id = #{buildingId} AND o.status IN (0, 1)) AS repairPending,
+               (SELECT AVG(h.score) FROM health_record h
+                 JOIN dorm_room r ON r.room_id = h.room_id
+                 WHERE r.building_id = #{buildingId}) AS healthAvg,
+               (SELECT COUNT(*) FROM notice WHERE target_role = 'ALL' OR target_role = '2') AS noticeCount
+    </select>
+
+    <select id="selectOccupancyAll" resultType="map">
+        SELECT b.building_name AS buildingName,
+               COALESCE(SUM(r.bed_count), 0) AS bedCount,
+               COALESCE((SELECT COUNT(*) FROM student_info si
+                          WHERE si.room_id IN (SELECT r2.room_id FROM dorm_room r2
+                                               WHERE r2.building_id = b.building_id)), 0) AS usedBeds
+        FROM dorm_building b
+        LEFT JOIN dorm_room r ON r.building_id = b.building_id
+        GROUP BY b.building_id, b.building_name
+        ORDER BY b.building_id
+    </select>
+
+    <select id="selectOccupancyScoped" resultType="map">
+        SELECT b.building_name AS buildingName,
+               SUM(r.bed_count) AS bedCount,
+               (SELECT COUNT(*) FROM student_info si WHERE si.room_id = r.room_id) AS usedBeds
+        FROM dorm_room r
+        JOIN dorm_building b ON b.building_id = r.building_id
+        WHERE r.room_id IN (
+            SELECT si.room_id FROM student_info si
+            WHERE si.room_id IS NOT NULL AND si.class_name IN
+            <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                #{cn}
+            </foreach>
+        )
+        GROUP BY b.building_id, b.building_name
+        ORDER BY b.building_id
+    </select>
+
+    <select id="selectOccupancyBuilding" resultType="map">
+        SELECT b.building_name AS buildingName,
+               COALESCE(SUM(r.bed_count), 0) AS bedCount,
+               COALESCE((SELECT COUNT(*) FROM student_info si
+                          WHERE si.room_id IN (SELECT r2.room_id FROM dorm_room r2
+                                               WHERE r2.building_id = b.building_id)), 0) AS usedBeds
+        FROM dorm_building b
+        LEFT JOIN dorm_room r ON r.building_id = b.building_id
+        WHERE b.building_id = #{buildingId}
+        GROUP BY b.building_id, b.building_name
+        ORDER BY b.building_id
+    </select>
+
+    <select id="selectClassDistribution" resultType="map">
+        SELECT s.class_name AS className, COUNT(*) AS count
+        FROM student_info s
+        WHERE 1 = 1
+        <if test="scoped">
+            AND s.class_name IN
+            <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                #{cn}
+            </foreach>
+        </if>
+        <if test="dormBuildingId != null">
+            AND s.room_id IN (SELECT r.room_id FROM dorm_room r WHERE r.building_id = #{dormBuildingId})
+        </if>
+        GROUP BY s.class_name
+        ORDER BY count DESC, s.class_name
+    </select>
+
+    <select id="selectRepairType" resultType="map">
+        SELECT o.fault_type AS name, COUNT(*) AS value
+        FROM repair_order o
+        <if test="scoped">
+            JOIN student_info si ON si.user_id = o.user_id
+        </if>
+        <if test="dormBuildingId != null">
+            JOIN dorm_room dr ON dr.room_id = o.room_id
+        </if>
+        WHERE 1 = 1
+        <if test="scoped">
+            AND si.class_name IN
+            <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                #{cn}
+            </foreach>
+        </if>
+        <if test="dormBuildingId != null">
+            AND dr.building_id = #{dormBuildingId}
+        </if>
+        GROUP BY o.fault_type
+        ORDER BY value DESC
+    </select>
+
+    <select id="selectRepairStatus" resultType="map">
+        SELECT o.status AS status, COUNT(*) AS value
+        FROM repair_order o
+        <if test="scoped">
+            JOIN student_info si ON si.user_id = o.user_id
+        </if>
+        <if test="dormBuildingId != null">
+            JOIN dorm_room dr ON dr.room_id = o.room_id
+        </if>
+        WHERE 1 = 1
+        <if test="scoped">
+            AND si.class_name IN
+            <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                #{cn}
+            </foreach>
+        </if>
+        <if test="dormBuildingId != null">
+            AND dr.building_id = #{dormBuildingId}
+        </if>
+        GROUP BY o.status
+    </select>
+
+    <select id="selectRepairEfficiency" resultType="map">
+        SELECT COUNT(*) AS repairTotal,
+               SUM(CASE WHEN o.status = 4 THEN 1 ELSE 0 END) AS completedCount,
+               AVG(CASE WHEN o.accept_time IS NOT NULL
+                        THEN TIMESTAMPDIFF(SECOND, o.create_time, o.accept_time) END) AS avgSeconds
+        FROM repair_order o
+        <if test="scoped">
+            JOIN student_info si ON si.user_id = o.user_id
+        </if>
+        <if test="dormBuildingId != null">
+            JOIN dorm_room dr ON dr.room_id = o.room_id
+        </if>
+        WHERE 1 = 1
+        <if test="scoped">
+            AND si.class_name IN
+            <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                #{cn}
+            </foreach>
+        </if>
+        <if test="dormBuildingId != null">
+            AND dr.building_id = #{dormBuildingId}
+        </if>
+    </select>
+
+    <select id="selectHealthTrend" resultType="map">
+        SELECT DATE_FORMAT(h.check_time, '%Y-%m') AS month, AVG(h.score) AS avgScore
+        FROM health_record h
+        WHERE h.check_time &gt;= #{startDate}
+        <if test="scoped">
+            AND h.room_id IN (
+                SELECT si.room_id FROM student_info si
+                WHERE si.room_id IS NOT NULL AND si.class_name IN
+                <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                    #{cn}
+                </foreach>
+            )
+        </if>
+        <if test="dormBuildingId != null">
+            AND h.room_id IN (
+                SELECT dr.room_id FROM dorm_room dr WHERE dr.building_id = #{dormBuildingId}
+            )
+        </if>
+        GROUP BY DATE_FORMAT(h.check_time, '%Y-%m')
+        ORDER BY month
+    </select>
+</mapper>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.NoticeMapper">
+
+    <insert id="insert" parameterType="Notice" useGeneratedKeys="true" keyProperty="noticeId">
+        INSERT INTO notice (title, content, publisher_id, publisher_name, target_role)
+        VALUES (#{title}, #{content}, #{publisherId}, #{publisherName}, #{targetRole})
+    </insert>
+
+    <select id="selectById" resultType="Notice">
+        SELECT * FROM notice WHERE notice_id = #{noticeId}
+    </select>
+
+    <sql id="visibleNotices">
+        WHERE 1 = 1
+        <choose>
+            <when test="published">
+                <if test="publisherId != null">AND publisher_id = #{publisherId}</if>
+            </when>
+            <otherwise>AND (target_role = 'ALL' OR target_role = #{role})</otherwise>
+        </choose>
+        <if test="excludeId != null">
+            AND notice_id != #{excludeId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (LOCATE(#{keyword}, title) > 0 OR LOCATE(#{keyword}, content) > 0)
+        </if>
+    </sql>
+
+    <select id="selectPage" resultType="map">
+        SELECT notice_id AS noticeId, title, content, publisher_id AS publisherId,
+               publisher_name AS publisherName, target_role AS targetRole,
+               create_time AS createTime
+        FROM notice
+        <include refid="visibleNotices"/>
+        ORDER BY create_time DESC, notice_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM notice
+        <include refid="visibleNotices"/>
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM notice WHERE notice_id = #{noticeId}
+    </delete>
+</mapper>

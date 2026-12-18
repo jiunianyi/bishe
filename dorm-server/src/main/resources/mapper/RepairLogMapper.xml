@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.RepairLogMapper">
+
+    <insert id="insert" parameterType="RepairLog" useGeneratedKeys="true" keyProperty="logId">
+        INSERT INTO repair_log (order_id, operator_id, operator_name, action, remark)
+        VALUES (#{orderId}, #{operatorId}, #{operatorName}, #{action}, #{remark})
+    </insert>
+
+    <select id="selectByOrderId" resultType="map">
+        SELECT log_id AS logId, order_id AS orderId, operator_id AS operatorId,
+               operator_name AS operatorName, action, remark, create_time AS createTime
+        FROM repair_log
+        WHERE order_id = #{orderId}
+        ORDER BY create_time ASC, log_id ASC
+    </select>
+</mapper>

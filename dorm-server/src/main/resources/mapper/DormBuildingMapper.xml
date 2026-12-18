@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.DormBuildingMapper">
+
+    <select id="selectList" resultType="map">
+        SELECT b.building_id AS buildingId, b.building_name AS buildingName,
+               b.building_code AS buildingCode, b.floor_count AS floorCount, b.remark,
+               b.create_time AS createTime,
+               (SELECT COUNT(*) FROM dorm_room r WHERE r.building_id = b.building_id) AS roomCount
+        FROM dorm_building b
+        WHERE 1 = 1
+        <if test="buildingName != null and buildingName != ''">
+            AND b.building_name LIKE CONCAT('%', #{buildingName}, '%')
+        </if>
+        <if test="buildingId != null">
+            AND b.building_id = #{buildingId}
+        </if>
+        ORDER BY b.building_id
+    </select>
+
+    <select id="selectById" resultType="DormBuilding">
+        SELECT * FROM dorm_building WHERE building_id = #{buildingId}
+    </select>
+
+    <insert id="insert" parameterType="DormBuilding" useGeneratedKeys="true" keyProperty="buildingId">
+        INSERT INTO dorm_building (building_name, building_code, floor_count, remark)
+        VALUES (#{buildingName}, #{buildingCode}, #{floorCount}, #{remark})
+    </insert>
+
+    <update id="update" parameterType="DormBuilding">
+        UPDATE dorm_building
+        SET building_name = #{buildingName}, building_code = #{buildingCode},
+            floor_count = #{floorCount}, remark = #{remark}
+        WHERE building_id = #{buildingId}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM dorm_building WHERE building_id = #{buildingId}
+    </delete>
+
+    <select id="countRooms" resultType="long">
+        SELECT COUNT(*) FROM dorm_room WHERE building_id = #{buildingId}
+    </select>
+
+    <select id="countByCode" resultType="long">
+        SELECT COUNT(*) FROM dorm_building
+        WHERE building_code = #{buildingCode}
+        <if test="excludeBuildingId != null">
+            AND building_id != #{excludeBuildingId}
+        </if>
+    </select>
+</mapper>

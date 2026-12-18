@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.DormRoomMapper">
+
+    <sql id="RoomColumns">
+        r.room_id AS roomId, r.room_no AS roomNo, r.building_id AS buildingId,
+        b.building_name AS buildingName, r.floor, r.bed_count AS bedCount, r.remark,
+        (SELECT COUNT(*) FROM student_info si WHERE si.room_id = r.room_id) AS usedBeds
+    </sql>
+
+    <sql id="RoomWhere">
+        WHERE 1 = 1
+        <if test="buildingId != null">
+            AND r.building_id = #{buildingId}
+        </if>
+        <if test="roomNo != null and roomNo != ''">
+            AND r.room_no LIKE CONCAT('%', #{roomNo}, '%')
+        </if>
+        <if test="floor != null">
+            AND r.floor = #{floor}
+        </if>
+    </sql>
+
+    <select id="selectPage" resultType="map">
+        SELECT <include refid="RoomColumns"/>
+        FROM dorm_room r
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        <include refid="RoomWhere"/>
+        ORDER BY r.building_id, r.floor, r.room_no
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM dorm_room r
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        <include refid="RoomWhere"/>
+    </select>
+
+    <select id="selectAll" resultType="map">
+        SELECT <include refid="RoomColumns"/>
+        FROM dorm_room r
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        WHERE 1 = 1
+        <if test="buildingId != null">
+            AND r.building_id = #{buildingId}
+        </if>
+        ORDER BY r.building_id, r.floor, r.room_no
+    </select>
+
+    <select id="selectById" resultType="DormRoom">
+        SELECT * FROM dorm_room WHERE room_id = #{roomId}
+    </select>
+
+    <insert id="insert" parameterType="DormRoom" useGeneratedKeys="true" keyProperty="roomId">
+        INSERT INTO dorm_room (room_no, building_id, floor, bed_count, used_beds, remark)
+        VALUES (#{roomNo}, #{buildingId}, #{floor}, #{bedCount}, 0, #{remark})
+    </insert>
+
+    <update id="update" parameterType="DormRoom">
+        UPDATE dorm_room
+        SET room_no = #{roomNo}, floor = #{floor}, bed_count = #{bedCount}, remark = #{remark}
+        WHERE room_id = #{roomId}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM dorm_room WHERE room_id = #{roomId}
+    </delete>
+
+    <select id="countStudentsByRoom" resultType="long">
+        SELECT COUNT(*) FROM student_info WHERE room_id = #{roomId}
+    </select>
+
+    <update id="updateUsedBeds">
+        UPDATE dorm_room
+        SET used_beds = (SELECT COUNT(*) FROM student_info WHERE room_id = #{roomId})
+        WHERE room_id = #{roomId}
+    </update>
+
+    <select id="countByBuildingAndRoomNo" resultType="long">
+        SELECT COUNT(*) FROM dorm_room
+        WHERE building_id = #{buildingId} AND room_no = #{roomNo}
+        <if test="excludeRoomId != null">
+            AND room_id != #{excludeRoomId}
+        </if>
+    </select>
+</mapper>

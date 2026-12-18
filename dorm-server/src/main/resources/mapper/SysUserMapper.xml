@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.SysUserMapper">
+
+    <select id="selectByUsername" resultType="SysUser">
+        SELECT * FROM sys_user WHERE username = #{username}
+    </select>
+
+    <select id="selectById" resultType="SysUser">
+        SELECT user_id, username, password, real_name, role_id, phone, class_scope,
+               building_id, status, create_time
+        FROM sys_user WHERE user_id = #{userId}
+    </select>
+
+    <select id="selectPage" resultType="map">
+        SELECT u.user_id AS userId, u.username, u.real_name AS realName, u.role_id AS roleId, s.class_name AS className,
+               r.role_name AS roleName, u.phone, u.class_scope AS classScope,
+               u.building_id AS buildingId, b.building_name AS buildingName, u.status,
+               u.create_time AS createTime
+        FROM sys_user u
+        LEFT JOIN student_info s ON s.user_id = u.user_id AND u.role_id = 1
+        LEFT JOIN sys_role r ON r.role_id = u.role_id
+        LEFT JOIN dorm_building b ON b.building_id = u.building_id
+        WHERE 1 = 1
+        <if test="username != null and username != ''">
+            AND u.username LIKE CONCAT('%', #{username}, '%')
+        </if>
+        <if test="realName != null and realName != ''">
+            AND u.real_name LIKE CONCAT('%', #{realName}, '%')
+        </if>
+        <if test="className != null and className != ''">
+            AND s.class_name = #{className}
+        </if>
+        <if test="roleId != null">
+            AND u.role_id = #{roleId}
+        </if>
+        <if test="status != null">
+            AND u.status = #{status}
+        </if>
+        ORDER BY u.user_id
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*) FROM sys_user u
+        LEFT JOIN student_info s ON s.user_id = u.user_id AND u.role_id = 1
+        WHERE 1 = 1
+        <if test="username != null and username != ''">
+            AND u.username LIKE CONCAT('%', #{username}, '%')
+        </if>
+        <if test="realName != null and realName != ''">
+            AND u.real_name LIKE CONCAT('%', #{realName}, '%')
+        </if>
+        <if test="className != null and className != ''">
+            AND s.class_name = #{className}
+        </if>
+        <if test="roleId != null">
+            AND u.role_id = #{roleId}
+        </if>
+        <if test="status != null">
+            AND u.status = #{status}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="SysUser" useGeneratedKeys="true" keyProperty="userId">
+        INSERT INTO sys_user (username, password, real_name, role_id, phone, class_scope, building_id, status)
+        VALUES (#{username}, #{password}, #{realName}, #{roleId}, #{phone}, #{classScope}, #{buildingId}, #{status})
+    </insert>
+
+    <update id="update" parameterType="SysUser">
+        UPDATE sys_user
+        SET real_name = #{realName}, role_id = #{roleId}, phone = #{phone},
+            class_scope = #{classScope}, building_id = #{buildingId}, status = #{status}
+        WHERE user_id = #{userId}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM sys_user WHERE user_id = #{userId}
+    </delete>
+
+    <update id="updatePassword">
+        UPDATE sys_user SET password = #{password} WHERE user_id = #{userId}
+    </update>
+
+    <select id="selectRepairmen" resultType="map">
+        SELECT user_id AS userId, username, real_name AS realName, phone
+        FROM sys_user
+        WHERE role_id = 4 AND status = 1
+        ORDER BY user_id
+    </select>
+
+    <select id="countBusinessRefs" resultType="long">
+        SELECT (SELECT COUNT(*) FROM repair_order WHERE user_id = #{userId} OR repair_user_id = #{userId})
+             + (SELECT COUNT(*) FROM repair_log WHERE operator_id = #{userId})
+             + (SELECT COUNT(*) FROM health_record WHERE checker_id = #{userId})
+             + (SELECT COUNT(*) FROM notice WHERE publisher_id = #{userId})
+             + (SELECT COUNT(*) FROM stay_apply WHERE user_id = #{userId} OR audit_user_id = #{userId})
+             + (SELECT COUNT(*) FROM student_info WHERE user_id = #{userId})
+    </select>
+</mapper>

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.StayApplyMapper">
+
+    <insert id="insert" parameterType="StayApply" useGeneratedKeys="true" keyProperty="applyId">
+        INSERT INTO stay_apply (student_id, user_id, type, target_room_id, reason, status,
+                                audit_user_id, audit_remark)
+        VALUES (#{studentId}, #{userId}, #{type}, #{targetRoomId}, #{reason}, 0, NULL, '')
+    </insert>
+
+    <select id="selectById" resultType="StayApply">
+        SELECT * FROM stay_apply WHERE apply_id = #{applyId} FOR UPDATE
+    </select>
+
+    <select id="selectByUserId" resultType="map">
+        SELECT a.apply_id AS applyId, a.student_id AS studentId, a.type,
+               a.target_room_id AS targetRoomId, r.room_no AS targetRoomNo,
+               b.building_name AS buildingName, a.reason, a.status,
+               a.audit_remark AS auditRemark, a.create_time AS createTime, a.audit_time AS auditTime
+        FROM stay_apply a
+        LEFT JOIN dorm_room r ON r.room_id = a.target_room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        WHERE a.user_id = #{userId}
+        ORDER BY a.create_time DESC, a.apply_id DESC
+    </select>
+
+    <select id="selectPage" resultType="map">
+        SELECT a.apply_id AS applyId, a.student_id AS studentId, s.name AS studentName,
+               s.student_no AS studentNo, s.class_name AS className,
+               s.room_id AS currentRoomId, cr.room_no AS currentRoomNo,
+               cb.building_name AS originBuildingName,
+               a.type, a.target_room_id AS targetRoomId, r.room_no AS targetRoomNo,
+               b.building_name AS buildingName, a.reason, a.status,
+               a.audit_remark AS auditRemark, a.create_time AS createTime, a.audit_time AS auditTime
+        FROM stay_apply a
+        JOIN student_info s ON s.student_id = a.student_id
+        LEFT JOIN dorm_room cr ON cr.room_id = s.room_id
+        LEFT JOIN dorm_building cb ON cb.building_id = cr.building_id
+        LEFT JOIN dorm_room r ON r.room_id = a.target_room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        WHERE 1 = 1
+        <if test="type != null">
+            AND a.type = #{type}
+        </if>
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+        <if test="dormBuildingId != null">
+            AND (cb.building_id = #{dormBuildingId} OR s.room_id IS NULL)
+            AND (b.building_id = #{dormBuildingId} OR a.target_room_id IS NULL)
+            AND (s.room_id IS NOT NULL OR a.target_room_id IS NOT NULL)
+        </if>
+        ORDER BY a.create_time DESC, a.apply_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM stay_apply a
+        JOIN student_info s ON s.student_id = a.student_id
+        LEFT JOIN dorm_room cr ON cr.room_id = s.room_id
+        LEFT JOIN dorm_building cb ON cb.building_id = cr.building_id
+        LEFT JOIN dorm_room r ON r.room_id = a.target_room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        WHERE 1 = 1
+        <if test="type != null">
+            AND a.type = #{type}
+        </if>
+        <if test="status != null">
+            AND a.status = #{status}
+        </if>
+        <if test="dormBuildingId != null">
+            AND (cb.building_id = #{dormBuildingId} OR s.room_id IS NULL)
+            AND (b.building_id = #{dormBuildingId} OR a.target_room_id IS NULL)
+            AND (s.room_id IS NOT NULL OR a.target_room_id IS NOT NULL)
+        </if>
+    </select>
+
+    <update id="updateAudit">
+        UPDATE stay_apply
+        SET status = #{status}, audit_user_id = #{auditUserId},
+            audit_remark = #{auditRemark}, audit_time = #{auditTime}
+        WHERE apply_id = #{applyId}
+    </update>
+
+    <select id="countByStudentId" resultType="long">
+        SELECT COUNT(*) FROM stay_apply WHERE student_id = #{studentId}
+    </select>
+</mapper>

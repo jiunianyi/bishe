@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.RepairOrderMapper">
+
+    <sql id="ListColumns">
+        o.order_id AS orderId, o.order_no AS orderNo, o.room_id AS roomId,
+        r.room_no AS roomNo, b.building_name AS buildingName,
+        o.fault_type AS faultType, o.description, o.image, o.status,
+        u1.real_name AS reporterName, u2.real_name AS repairUserName,
+        o.create_time AS createTime, o.audit_time AS auditTime, o.assign_time AS assignTime,
+        o.finish_time AS finishTime, o.accept_time AS acceptTime
+    </sql>
+
+    <sql id="ListJoins">
+        FROM repair_order o
+        LEFT JOIN dorm_room r ON r.room_id = o.room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        LEFT JOIN sys_user u1 ON u1.user_id = o.user_id
+        LEFT JOIN sys_user u2 ON u2.user_id = o.repair_user_id
+    </sql>
+
+    <sql id="ClassScopeWhere">
+        <if test="scoped">
+            <choose>
+                <when test="classNames != null and classNames.size() > 0">
+                    AND o.user_id IN (
+                        SELECT si.user_id FROM student_info si
+                        WHERE si.class_name IN
+                        <foreach collection="classNames" item="cn" open="(" separator="," close=")">
+                            #{cn}
+                        </foreach>
+                    )
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <insert id="insert" parameterType="RepairOrder" useGeneratedKeys="true" keyProperty="orderId">
+        INSERT INTO repair_order (order_no, user_id, room_id, fault_type, description, image, status,
+                                  repair_user_id, audit_remark, repair_result, material)
+        VALUES (#{orderNo}, #{userId}, #{roomId}, #{faultType}, #{description}, #{image}, #{status},
+                #{repairUserId}, #{auditRemark}, #{repairResult}, #{material})
+    </insert>
+
+    <select id="selectById" resultType="RepairOrder">
+        SELECT * FROM repair_order WHERE order_id = #{orderId}
+    </select>
+
+    <select id="selectDetailById" resultType="map">
+        SELECT o.order_id AS orderId, o.order_no AS orderNo, o.user_id AS userId, o.room_id AS roomId,
+               r.room_no AS roomNo, b.building_id AS buildingId, b.building_name AS buildingName,
+               o.fault_type AS faultType, o.description, o.image, o.status,
+               o.repair_user_id AS repairUserId, o.audit_remark AS auditRemark,
+               o.repair_result AS repairResult, o.material,
+               u1.real_name AS reporterName, u2.real_name AS repairUserName,
+               o.create_time AS createTime, o.audit_time AS auditTime, o.assign_time AS assignTime,
+               o.finish_time AS finishTime, o.accept_time AS acceptTime
+        FROM repair_order o
+        LEFT JOIN dorm_room r ON r.room_id = o.room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        LEFT JOIN sys_user u1 ON u1.user_id = o.user_id
+        LEFT JOIN sys_user u2 ON u2.user_id = o.repair_user_id
+        WHERE o.order_id = #{orderId}
+    </select>
+
+    <select id="recentActivity" resultType="map">
+        SELECT o.order_id AS orderId, o.order_no AS orderNo, o.fault_type AS faultType, o.status,
+               COALESCE(o.accept_time,o.finish_time,o.assign_time,o.audit_time,o.create_time) AS createTime
+        FROM repair_order o
+        LEFT JOIN dorm_room r ON r.room_id=o.room_id
+        WHERE 1=1
+        <if test="userId != null">AND o.user_id=#{userId}</if>
+        <if test="repairUserId != null">AND o.repair_user_id=#{repairUserId}</if>
+        <if test="dormBuildingId != null">AND r.building_id=#{dormBuildingId}</if>
+        <include refid="ClassScopeWhere"/>
+        ORDER BY createTime DESC, o.order_id DESC
+        LIMIT 50
+    </select>
+
+    <select id="selectPage" resultType="map">
+        SELECT <include refid="ListColumns"/>
+        <include refid="ListJoins"/>
+        WHERE 1 = 1
+        <include refid="ClassScopeWhere"/>
+        <if test="dormBuildingId != null">
+            AND r.building_id = #{dormBuildingId}
+        </if>
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+        <if test="faultType != null and faultType != ''">
+            AND o.fault_type = #{faultType}
+        </if>
+        <if test="roomNo != null and roomNo != ''">
+            AND r.room_no LIKE CONCAT('%', #{roomNo}, '%')
+        </if>
+        <if test="orderNo != null and orderNo != ''">
+            AND o.order_no LIKE CONCAT('%', #{orderNo}, '%')
+        </if>
+        ORDER BY o.create_time DESC, o.order_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        <include refid="ListJoins"/>
+        WHERE 1 = 1
+        <include refid="ClassScopeWhere"/>
+        <if test="dormBuildingId != null">
+            AND r.building_id = #{dormBuildingId}
+        </if>
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+        <if test="faultType != null and faultType != ''">
+            AND o.fault_type = #{faultType}
+        </if>
+        <if test="roomNo != null and roomNo != ''">
+            AND r.room_no LIKE CONCAT('%', #{roomNo}, '%')
+        </if>
+        <if test="orderNo != null and orderNo != ''">
+            AND o.order_no LIKE CONCAT('%', #{orderNo}, '%')
+        </if>
+    </select>
+
+    <select id="selectByUser" resultType="map">
+        SELECT <include refid="ListColumns"/>
+        <include refid="ListJoins"/>
+        WHERE o.user_id = #{userId}
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+        ORDER BY o.create_time DESC, o.order_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(*)
+        <include refid="ListJoins"/>
+        WHERE o.user_id = #{userId}
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+    </select>
+
+    <select id="selectByWorker" resultType="map">
+        SELECT <include refid="ListColumns"/>
+        <include refid="ListJoins"/>
+        WHERE o.repair_user_id = #{repairUserId}
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+        ORDER BY o.create_time DESC, o.order_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByWorker" resultType="long">
+        SELECT COUNT(*)
+        <include refid="ListJoins"/>
+        WHERE o.repair_user_id = #{repairUserId}
+        <if test="status != null">
+            AND o.status = #{status}
+        </if>
+    </select>
+
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(*) FROM repair_order WHERE user_id = #{userId}
+    </select>
+
+    <update id="updateAudit">
+        UPDATE repair_order
+        SET status = #{status}, audit_remark = #{auditRemark}, audit_time = #{auditTime}
+        WHERE order_id = #{orderId}
+    </update>
+
+    <update id="updateAssign">
+        UPDATE repair_order
+        SET status = 2, repair_user_id = #{repairUserId}, assign_time = #{assignTime}
+        WHERE order_id = #{orderId}
+    </update>
+
+    <update id="updateFinish">
+        UPDATE repair_order
+        SET status = 3, repair_result = #{repairResult}, material = #{material}, finish_time = #{finishTime}
+        WHERE order_id = #{orderId}
+    </update>
+
+    <update id="updateAccept">
+        UPDATE repair_order
+        SET status = 4, accept_time = #{acceptTime}
+        WHERE order_id = #{orderId}
+    </update>
+</mapper>

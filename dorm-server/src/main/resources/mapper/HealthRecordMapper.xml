@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.beshe.dorm.mapper.HealthRecordMapper">
+
+    <sql id="ScopeWhere">
+        <if test="scoped">
+            <choose>
+                <when test="roomIds != null and roomIds.size() > 0">
+                    AND h.room_id IN
+                    <foreach collection="roomIds" item="rid" open="(" separator="," close=")">
+                        #{rid}
+                    </foreach>
+                </when>
+                <otherwise>
+                    AND 1 = 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <sql id="DormWhere">
+        <if test="dormBuildingId != null">
+            AND r.building_id = #{dormBuildingId}
+        </if>
+    </sql>
+
+    <sql id="CommonWhere">
+        WHERE 1 = 1
+        <include refid="ScopeWhere"/>
+        <include refid="DormWhere"/>
+        <if test="buildingId != null">
+            AND r.building_id = #{buildingId}
+        </if>
+        <if test="roomId != null">
+            AND h.room_id = #{roomId}
+        </if>
+        <if test="startDate != null">
+            AND h.check_time &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND h.check_time &lt;= #{endDate}
+        </if>
+    </sql>
+
+    <insert id="insert" parameterType="HealthRecord" useGeneratedKeys="true" keyProperty="recordId">
+        INSERT INTO health_record (room_id, checker_id, score, remark, check_time)
+        VALUES (#{roomId}, #{checkerId}, #{score}, #{remark}, #{checkTime})
+    </insert>
+
+    <select id="selectPage" resultType="map">
+        SELECT h.record_id AS recordId, h.room_id AS roomId, r.room_no AS roomNo,
+               b.building_id AS buildingId, b.building_name AS buildingName,
+               h.score, h.remark, u.real_name AS checkerName, h.check_time AS checkTime
+        FROM health_record h
+        LEFT JOIN dorm_room r ON r.room_id = h.room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        LEFT JOIN sys_user u ON u.user_id = h.checker_id
+        <include refid="CommonWhere"/>
+        ORDER BY h.check_time DESC, h.record_id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM health_record h
+        LEFT JOIN dorm_room r ON r.room_id = h.room_id
+        <include refid="CommonWhere"/>
+    </select>
+
+    <select id="selectOverallStats" resultType="map">
+        SELECT COUNT(*) AS totalCount,
+               AVG(h.score) AS avgScore,
+               SUM(CASE WHEN h.score &gt;= 90 THEN 1 ELSE 0 END) AS excellentCount,
+               SUM(CASE WHEN h.score &lt; 60 THEN 1 ELSE 0 END) AS badCount
+        FROM health_record h
+        LEFT JOIN dorm_room r ON r.room_id = h.room_id
+        <include refid="CommonWhere"/>
+    </select>
+
+    <select id="selectBuildingStats" resultType="map">
+        SELECT b.building_id AS buildingId, b.building_name AS buildingName,
+               AVG(h.score) AS avgScore,
+               SUM(CASE WHEN h.score &gt;= 90 THEN 1 ELSE 0 END) AS excellentCount,
+               SUM(CASE WHEN h.score &lt; 60 THEN 1 ELSE 0 END) AS badCount
+        FROM health_record h
+        LEFT JOIN dorm_room r ON r.room_id = h.room_id
+        LEFT JOIN dorm_building b ON b.building_id = r.building_id
+        <include refid="CommonWhere"/>
+        GROUP BY b.building_id, b.building_name
+        ORDER BY b.building_id
+    </select>
+
+    <select id="selectTrend" resultType="map">
+        SELECT DATE_FORMAT(h.check_time, '%Y-%m') AS month, AVG(h.score) AS avgScore
+        FROM health_record h
+        LEFT JOIN dorm_room r ON r.room_id = h.room_id
+        WHERE 1 = 1
+        <include refid="ScopeWhere"/>
+        <include refid="DormWhere"/>
+        <if test="startDate != null">
+            AND h.check_time &gt;= #{startDate}
+        </if>
+        GROUP BY DATE_FORMAT(h.check_time, '%Y-%m')
+        ORDER BY month
+    </select>
+</mapper>

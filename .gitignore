@@ -1,0 +1,31 @@
+# Local credentials and IDE settings
+.env
+.env.*
+!.env.example
+**/dorm-local.yml
+**/application-local.*
+*.pem
+*.key
+*.p12
+*.jks
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Generated files and application data
+target/
+node_modules/
+dist/
+uploads/
+*.log
+*.err
+__pycache__/
+*.pyc
+*.sql
+!docs/beshe.sql
+!docs/upgrade-beds-inbox.sql
+
+# Personal graduation project documents
+/开题报告.doc
